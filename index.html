@@ -1,73 +1,59 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#100b18">
-  <meta name="description" content="LZ Mods — Geometry Dash mods made for Geode.">
-  <title>LZ Mods — Geometry Dash</title>
-  <link rel="icon" href="assets/lz-mark.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/style.css">
-  <script src="assets/app.js" defer></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#100b18">
+<meta name="description" content="LZ Mods — Geometry Dash mods made for Geode.">
+<title>LZ Mods</title>
+<link rel="icon" href="assets/lz-mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/app.js" defer></script>
 </head>
 <body>
-  <div class="site-shell">
-    <header class="topbar">
-      <a class="brand" href="#" aria-label="LZ Mods home"><span class="brand-mark">LZ</span><span class="brand-name">MODS</span></a>
-      <nav class="nav">
-        <a href="#mods">Mods</a>
-        <a href="#showcase">Showcase</a>
-        <a href="#about">About</a>
-        <a class="nav-github" href="https://github.com/LZDLabs/Mods.geode" target="_blank" rel="noreferrer">GitHub <span>↗</span></a>
-      </nav>
-    </header>
-
-    <main>
-      <section class="hero">
-        <div class="hero-copy">
-          <div class="eyebrow"><span class="live-dot"></span> INDEPENDENT MOD DEVELOPMENT</div>
-          <h1>Make Geometry Dash<br><span>your own.</span></h1>
-          <p>Mods and tools built to add something new to your game. Made by LZ, powered by Geode.</p>
-          <div class="hero-actions">
-            <a class="button button-primary" href="#mods">Explore mods <span>↘</span></a>
-            <a class="button button-quiet" href="https://geode-sdk.org/" target="_blank" rel="noreferrer">What is Geode? <span>↗</span></a>
-          </div>
-          <div class="hero-meta"><span>GEOMETRY DASH</span><i></i><span>GEODE PLATFORM</span><i></i><span>BY LZ</span></div>
-        </div>
-        <div class="hero-visual">
-          <div class="visual-glow"></div>
-          <div class="visual-window">
-            <div class="window-bar"><div class="window-dots"><b></b><b></b><b></b></div><span>GEODE / MOD BROWSER</span><span class="window-tag">PREVIEW</span></div>
-            <img src="https://geode-sdk.org/_app/immutable/assets/main-page.BehXj3qq.png" alt="Geode in-game mod browser in Geometry Dash">
-          </div>
-          <div class="visual-caption"><span class="caption-mark">✳</span><span>Built around the Geode ecosystem</span><span class="caption-line"></span></div>
-        </div>
-      </section>
-
-      <section class="mods-section" id="mods">
-        <div class="section-top">
-          <div><div class="eyebrow">THE LZ COLLECTION</div><h2>Find your next <span>mod.</span></h2></div>
-          <div class="mod-count" id="mod-count">Loading collection</div>
-        </div>
-        <div class="collection-bar">
-          <label class="search-box"><span>⌕</span><input id="mod-search" type="search" placeholder="Search the collection..." autocomplete="off"></label>
-          <span class="file-note">.GEODE FILES <b>↗</b></span>
-        </div>
-        <div class="mod-grid" id="mod-grid" aria-live="polite"><div class="loading-card"><span class="loader"></span>Loading mods</div></div>
-        <div class="collection-footer"><span>New releases show up here automatically.</span><a href="https://github.com/LZDLabs/Mods.geode/tree/main/mods" target="_blank" rel="noreferrer">Browse files on GitHub ↗</a></div>
-      </section>
-
-      <section class="showcase" id="showcase">
-        <div class="showcase-copy"><div class="eyebrow">MADE FOR THE MODDED EXPERIENCE</div><h2>Your game.<br><span>Your setup.</span></h2><p>Geode brings mods into Geometry Dash through one simple in-game place. LZ builds on that ecosystem with its own releases and ideas.</p><a class="inline-link" href="https://geode-sdk.org/" target="_blank" rel="noreferrer">Discover Geode <span>↗</span></a></div>
-        <a class="showcase-image" href="https://geode-sdk.org/" target="_blank" rel="noreferrer" aria-label="View the official Geode website"><img src="https://geode-sdk.org/_app/immutable/assets/globed-page.C0zkYYbu.png" alt="A Geode mod details panel inside Geometry Dash"><span class="image-label">INSIDE GEODE <b>↗</b></span></a>
-      </section>
-
-      <section class="about-section" id="about"><div class="about-symbol">LZ<span>.</span></div><div><div class="eyebrow">A LITTLE ABOUT US</div><h2>Made with purpose.<br><span>Released by LZ.</span></h2><p>LZ is an independent project focused on Geometry Dash mods and tools. This is the home for official LZ releases.</p></div><a class="button button-outline" href="https://github.com/LZDLabs" target="_blank" rel="noreferrer">Visit LZ on GitHub ↗</a></section>
-    </main>
-    <footer class="footer"><a class="footer-brand" href="#">LZ<span>.</span></a><span>Independent Geometry Dash mod development.</span><span class="copyright">© <b id="year"></b> LZ. All rights reserved.</span></footer>
-  </div>
+<div class="site-shell">
+<header class="topbar">
+<a class="brand" href="#home"><span class="brand-mark">LZ</span><span class="brand-name">MODS</span></a>
+<nav class="nav" aria-label="Main navigation">
+<a class="nav-link active" href="#mods">Mods</a><a class="nav-link" href="#setup">Setup</a><a class="nav-link" href="#discord">Discord</a>
+<a class="nav-github" href="https://github.com/LZDLabs/Mods.geode" target="_blank" rel="noreferrer">GitHub ↗</a>
+</nav>
+</header>
+<main id="home">
+<section class="hero">
+<div class="hero-copy"><div class="eyebrow"><span class="live-dot"></span> INDEPENDENT MOD DEVELOPMENT</div>
+<h1>Make Geometry Dash<br><span>your own.</span></h1>
+<p>Mods and tools built to add something new to your game. Made by LZ, powered by Geode.</p>
+<div class="hero-actions"><a class="button button-primary" href="#mods">Explore mods <span>↘</span></a><a class="button button-quiet" href="https://geode-sdk.org/" target="_blank" rel="noreferrer">About Geode ↗</a></div>
+<div class="hero-meta"><span>GEOMETRY DASH</span><i></i><span>GEODE PLATFORM</span><i></i><span>BY LZ</span></div></div>
+<div class="hero-visual"><div class="visual-window"><div class="window-bar"><span class="window-dots">● ● ●</span><span>GEODE / MOD BROWSER</span><span class="window-tag">IN-GAME</span></div>
+<img src="https://androidphoria.com/wp-content/uploads/Presiona-en-Download.jpg" alt="Geode mod browser inside Geometry Dash" loading="eager"></div><div class="visual-caption">✳ The modding experience, inside Geometry Dash</div></div>
+</section>
+<section class="mods-section" id="mods">
+<div class="section-top"><div><div class="eyebrow">THE LZ COLLECTION</div><h2>Find your next <span>mod.</span></h2></div><div class="mod-count" id="mod-count">Loading collection</div></div>
+<div class="collection-bar"><label class="search-box"><span>⌕</span><input id="mod-search" type="search" placeholder="Search the collection..." autocomplete="off"></label><span class="file-note">.GEODE FILES ↗</span></div>
+<div class="mod-grid" id="mod-grid" aria-live="polite"><div class="loading-card"><span class="loader"></span>Loading mods</div></div>
+<div class="collection-footer"><span>New releases show up here automatically.</span><a href="https://github.com/LZDLabs/Mods.geode/tree/main/mods" target="_blank" rel="noreferrer">Browse files on GitHub ↗</a></div>
+</section>
+<section class="setup-section" id="setup">
+<div class="section-top"><div><div class="eyebrow">QUICK INSTALLATION GUIDE</div><h2>Install a mod <span>manually.</span></h2></div><div class="setup-platform">ANDROID · GEODE</div></div>
+<p class="setup-intro">Downloaded an LZ mod? Follow these steps to install the <strong>.geode</strong> file through Geode's settings.</p>
+<div class="steps">
+<article class="step-card"><div class="step-number">01</div><div class="step-copy"><h3>Open the Geode menu</h3><p>Launch Geometry Dash using Geode. On the main menu, tap the Geode button to open the mod list.</p></div><img src="https://imag.malavida.com/articulos/aprende-a-poner-skins-en-geometry-dash-con-geode.jpg" alt="Geometry Dash main menu with the Geode button highlighted" loading="lazy"></article>
+<article class="step-card"><div class="step-number">02</div><div class="step-copy"><h3>Open Geode settings</h3><p>Inside the Geode menu, tap the gear icon to open the settings for the Geode loader.</p></div><img src="https://www.gdvn.net/mod-guide/2.png" alt="Geode settings screen with the Install From File option" loading="lazy"></article>
+<article class="step-card"><div class="step-number">03</div><div class="step-copy"><h3>Tap Install From File</h3><p>Find <strong>Install From File</strong>. If Geode shows a confirmation the first time, tap OK and choose the option again.</p></div><img src="https://www.gdvn.net/mod-guide/2.png" alt="Install From File button in Geode settings" loading="lazy"></article>
+<article class="step-card"><div class="step-number">04</div><div class="step-copy"><h3>Choose your .geode file</h3><p>Your phone's file picker will open. Go to Downloads and select the LZ mod file you downloaded.</p></div><div class="file-picker-art"><div class="file-icon-large">.GEODE</div><span>Downloads</span><strong>your-mod.geode</strong></div></article>
+<article class="step-card"><div class="step-number">05</div><div class="step-copy"><h3>Restart Geometry Dash</h3><p>When installation finishes, fully close the game and open it again through the Geode launcher. Your mod should now appear in the installed list.</p></div><img src="https://geode-sdk.org/_app/immutable/assets/globed-page.C0zkYYbu.png" alt="A mod page inside the Geode interface" loading="lazy"></article>
+</div>
+<div class="setup-note"><span>TIP</span> Always download the build made for your platform and Geometry Dash version.</div>
+</section>
+<section class="discord-section" id="discord"><div class="discord-mark">◈</div><div><div class="eyebrow">JOIN THE COMMUNITY</div><h2>Stay in the <span>loop.</span></h2><p>News, releases and community updates will be shared on the LZ Discord.</p></div><div class="discord-action"><span>INVITE LINK COMING SOON</span><button class="button button-disabled" type="button" disabled>Discord ↗</button></div></section>
+<section class="about-section"><div class="about-symbol">LZ<span>.</span></div><div><div class="eyebrow">A LITTLE ABOUT US</div><h2>Made with purpose.<br><span>Released by LZ.</span></h2><p>LZ is an independent project focused on Geometry Dash mods and tools. This is the home for official LZ releases.</p></div><a class="button button-outline" href="https://github.com/LZDLabs" target="_blank" rel="noreferrer">Visit LZ on GitHub ↗</a></section>
+</main>
+<footer class="footer"><a class="footer-brand" href="#home">LZ<span>.</span></a><span>Independent Geometry Dash mod development.</span><span class="copyright">© <b id="year"></b> LZ. All rights reserved.</span></footer>
+</div>
 </body>
 </html>
