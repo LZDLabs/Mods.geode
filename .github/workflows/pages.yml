@@ -24,6 +24,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Extract tutorial screenshots
+        run: |
+          if [ -f LZ-Modz-Installation-Guide.zip ]; then
+            unzip -o LZ-Modz-Installation-Guide.zip -d .
+          fi
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload site
