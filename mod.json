@@ -1,0 +1,46 @@
+{
+	"geode": "6.0.0",
+	"gd": { "android": "2.2091", "win": "2.2091" },
+	"id": "lz.showcase",
+	"name": "LZ Showcase",
+	"version": "v1.0.0",
+	"developer": "LZ",
+	"description": "A bot plays any level with your icon and records a smooth showcase video.",
+	"tags": ["utility", "offline", "enhancement"],
+	"settings": {
+		"resolution": {
+			"type": "string",
+			"name": "Video resolution",
+			"description": "Height of the video. <cy>Native</c> uses your screen's resolution. The video is never upscaled.",
+			"default": "1080p",
+			"one-of": ["Native", "1440p", "1080p", "720p"]
+		},
+		"fps": {
+			"type": "int",
+			"name": "Video FPS",
+			"description": "Frames per second of the video. The video is rendered frame by frame, so it never lags.",
+			"default": 60,
+			"min": 30,
+			"max": 120
+		},
+		"bitrate": {
+			"type": "int",
+			"name": "Bitrate (Mbps)",
+			"description": "Higher = better quality and bigger file.",
+			"default": 20,
+			"min": 4,
+			"max": 80
+		},
+		"audio": {
+			"type": "bool",
+			"name": "Include level music",
+			"default": true
+		},
+		"output-folder": {
+			"type": "folder",
+			"name": "Output folder",
+			"description": "Where videos are saved. Leave empty to use your <cy>Downloads</c> folder.",
+			"default": ""
+		}
+	}
+}
