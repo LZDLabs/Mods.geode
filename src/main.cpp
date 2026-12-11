@@ -1,6 +1,9 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/LevelInfoLayer.hpp>
 #include <Geode/modify/EditLevelLayer.hpp>
+#include <Geode/modify/LevelBrowserLayer.hpp>
+#include <algorithm>
+#include <set>
 #include <chrono>
 #include <cctype>
 #include <cstdlib>
@@ -221,3 +224,196 @@ $execute {
     if (!r) log::error("Level Saver: couldn't hook shareFiles: {}", r.unwrapErr());
 }
 #endif
+
+// ============================================================== import
+namespace ls {
+    std::vector<std::pair<fs::path, std::string>> importDirs() {
+        std::vector<std::pair<fs::path, std::string>> v;
+#if defined(GEODE_IS_ANDROID)
+        v.push_back({ "/storage/emulated/0/Download", "Download" });
+#elif defined(GEODE_IS_WINDOWS)
+        if (auto p = _wgetenv(L"USERPROFILE")) v.push_back({ fs::path(p) / L"Downloads", "Downloads" });
+#endif
+        if (auto p = Mod::get()->getConfigDir().toStdPath()) v.push_back({ p.unwrap(), "mod folder" });
+        if (auto p = Mod::get()->getSaveDir().toStdPath()) v.push_back({ p.unwrap() / "exports", "exports" });
+        return v;
+    }
+
+    struct Found { fs::path path; std::string name, where; uintmax_t size = 0; fs::file_time_type time; };
+
+    std::vector<Found> findLevels() {
+        std::vector<Found> out;
+        std::set<std::string> seen;
+        for (auto const& [dir, where] : importDirs()) {
+            std::error_code ec;
+            fs::directory_iterator it(dir, fs::directory_options::skip_permission_denied, ec), end;
+            for (; !ec && it != end; it.increment(ec)) {
+                std::error_code fe;
+                if (!it->is_regular_file(fe)) continue;
+                auto ext = pathStr(it->path().extension());
+                for (auto& c : ext) c = char(std::tolower((unsigned char)c));
+                if (ext != ".gdlvl") continue;
+                if (!seen.insert(pathStr(it->path())).second) continue;
+                Found f;
+                f.path = it->path();
+                f.name = pathStr(it->path().stem());
+                f.where = where;
+                f.size = it->file_size(fe);
+                f.time = it->last_write_time(fe);
+                out.push_back(std::move(f));
+            }
+        }
+        std::sort(out.begin(), out.end(), [](Found const& a, Found const& b) { return a.time > b.time; });
+        return out;
+    }
+
+    // Hands the files to the game's own importer, exactly like picking them in the file manager would.
+    void importFiles(std::vector<fs::path> const& files, Ref<LevelBrowserLayer> browser) {
+        std::vector<std::string> paths;
+        for (auto const& f : files) paths.push_back(pathStr(f));
+        if (paths.empty()) return;
+        LocalLevelManager::sharedState()->filesPicked(paths);
+        Notification::create(paths.size() == 1 ? "Importing level..." : fmt::format("Importing {} levels...", paths.size()),
+            NotificationIcon::Success)->show();
+        if (browser) {
+            browser->runAction(CCSequence::create(CCDelayTime::create(1.f), CallFuncExt::create([browser] {
+                if (browser->getParent()) browser->loadPage(browser->m_searchObject);
+            }), nullptr));
+        }
+    }
+
+    class ImportPopup : public geode::Popup {
+        Ref<LevelBrowserLayer> m_browser;
+        std::vector<Found> m_files;
+
+        static std::string sizeText(uintmax_t b) {
+            if (b < 1024 * 1024) return fmt::format("{:.1f} KB", b / 1024.0);
+            return fmt::format("{:.1f} MB", b / (1024.0 * 1024.0));
+        }
+
+        bool init(LevelBrowserLayer* browser) {
+            if (!Popup::init(380.f, 262.f)) return false;
+            m_browser = browser;
+            setTitle("Import Levels");
+            auto size = m_mainLayer->getContentSize();
+            CCSize listSize = { 340.f, 150.f };
+            CCPoint listPos = { size.width / 2 - listSize.width / 2, 68.f };
+
+            auto frame = CCScale9Sprite::create("square02_001.png", { 0, 0, 80, 80 });
+            frame->setOpacity(90);
+            frame->setContentSize(listSize);
+            frame->setAnchorPoint({ 0.f, 0.f });
+            frame->setPosition(listPos);
+            m_mainLayer->addChild(frame);
+
+            m_files = findLevels();
+            auto list = ScrollLayer::create(listSize);
+            list->ignoreAnchorPointForPosition(false);
+            list->setAnchorPoint({ 0.f, 0.f });
+            list->setPosition(listPos);
+            m_mainLayer->addChild(list);
+
+            float rowH = 36.f;
+            float h = std::max(listSize.height, rowH * float(m_files.size()));
+            list->m_contentLayer->setContentSize({ listSize.width, h });
+            for (size_t i = 0; i < m_files.size(); i++) {
+                auto const& f = m_files[i];
+                float y = h - rowH * (float(i) + .5f);
+                auto name = CCLabelBMFont::create(f.name.c_str(), "bigFont.fnt");
+                name->setAnchorPoint({ 0.f, .5f });
+                name->setPosition({ 10.f, y + 6.f });
+                name->limitLabelWidth(230.f, .45f, .1f);
+                list->m_contentLayer->addChild(name);
+                auto sub = CCLabelBMFont::create(fmt::format("{}  -  {}", sizeText(f.size), f.where).c_str(), "chatFont.fnt");
+                sub->setAnchorPoint({ 0.f, .5f });
+                sub->setPosition({ 10.f, y - 9.f });
+                sub->setScale(.55f);
+                sub->setColor({ 190, 190, 190 });
+                list->m_contentLayer->addChild(sub);
+
+                auto menu = CCMenu::create();
+                menu->setPosition({ listSize.width - 42.f, y });
+                auto spr = ButtonSprite::create("Import", "goldFont.fnt", "GJ_button_01.png", .7f);
+                spr->setScale(.75f);
+                fs::path p = f.path;
+                Ref<ImportPopup> self = this;
+                auto btn = CCMenuItemExt::createSpriteExtra(spr, [self, p](CCMenuItemSpriteExtra*) {
+                    importFiles({ p }, self->m_browser);
+                    self->onClose(nullptr);
+                });
+                menu->addChild(btn);
+                list->m_contentLayer->addChild(menu);
+            }
+            list->moveToTop();
+
+            if (m_files.empty()) {
+                auto empty = CCLabelBMFont::create("No .gdlvl files found", "bigFont.fnt");
+                empty->setScale(.5f);
+                empty->setPosition({ size.width / 2, listPos.y + listSize.height / 2 });
+                empty->setOpacity(150);
+                m_mainLayer->addChild(empty);
+            }
+
+            std::string cfg;
+            if (auto p = Mod::get()->getConfigDir().toStdPath()) cfg = pathStr(p.unwrap());
+            auto hint = CCLabelBMFont::create("Put .gdlvl files in your Downloads folder or in:", "chatFont.fnt");
+            hint->setScale(.6f);
+            hint->setPosition({ size.width / 2, 56.f });
+            m_mainLayer->addChild(hint);
+            auto where = CCLabelBMFont::create(cfg.c_str(), "chatFont.fnt");
+            where->limitLabelWidth(size.width - 30.f, .5f, .2f);
+            where->setColor({ 120, 220, 255 });
+            where->setPosition({ size.width / 2, 43.f });
+            m_mainLayer->addChild(where);
+
+            if (m_files.size() > 1) {
+                auto allSpr = ButtonSprite::create("Import All", "goldFont.fnt", "GJ_button_02.png", .7f);
+                allSpr->setScale(.8f);
+                Ref<ImportPopup> self = this;
+                auto all = CCMenuItemExt::createSpriteExtra(allSpr, [self](CCMenuItemSpriteExtra*) {
+                    std::vector<fs::path> v;
+                    for (auto const& f : self->m_files) v.push_back(f.path);
+                    importFiles(v, self->m_browser);
+                    self->onClose(nullptr);
+                });
+                all->setPosition({ size.width / 2, 20.f });
+                m_buttonMenu->addChild(all);
+            }
+            return true;
+        }
+
+    public:
+        static ImportPopup* create(LevelBrowserLayer* browser) {
+            auto p = new ImportPopup();
+            if (p->init(browser)) { p->autorelease(); return p; }
+            delete p;
+            return nullptr;
+        }
+    };
+}
+
+class $modify(LSLevelBrowserLayer, LevelBrowserLayer) {
+    bool init(GJSearchObject* object) {
+        if (!LevelBrowserLayer::init(object)) return false;
+        if (object && object->m_searchType == SearchType::MyLevels) {
+            auto win = CCDirector::sharedDirector()->getWinSize();
+            auto spr = CircleButtonSprite::create(ls::saveIcon(), CircleBaseColor::Blue, CircleBaseSize::Small);
+            Ref<LevelBrowserLayer> self = this;
+            auto btn = CCMenuItemExt::createSpriteExtra(spr, [self](CCMenuItemSpriteExtra*) {
+                if (auto p = ls::ImportPopup::create(self)) p->show();
+            });
+            btn->setID("import-gdlvl-button"_spr);
+            auto label = CCLabelBMFont::create("Import", "bigFont.fnt");
+            label->setScale(.3f);
+            label->setPosition({ spr->getContentSize().width / 2, -6.f });
+            spr->addChild(label);
+            auto menu = CCMenu::create();
+            menu->setID("import-gdlvl-menu"_spr);
+            menu->setPosition({ 26.f, win.height - 72.f });
+            menu->addChild(btn);
+            btn->setPosition({ 0.f, 0.f });
+            this->addChild(menu, 10);
+        }
+        return true;
+    }
+};

@@ -3,8 +3,8 @@
 	"gd": { "android": "2.2091", "win": "2.2091" },
 	"id": "lz.levelsaver",
 	"name": "LZ Level Saver",
-	"version": "v1.0.0",
+	"version": "v1.1.0",
 	"developer": "LZ",
-	"description": "Save any level as a .gdlvl file straight to your Downloads folder, no file manager needed.",
+	"description": "Save any level as a .gdlvl file and import .gdlvl levels, all without opening the file manager.",
 	"tags": ["utility", "offline"]
 }
