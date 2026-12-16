@@ -1,0 +1,10 @@
+{
+	"geode": "6.0.0",
+	"gd": { "win": "2.2091", "android": "2.2091" },
+	"id": "lz.layoutforge",
+	"name": "LZ Layout Forge",
+	"version": "v2.0.0",
+	"developer": "LZ Modz",
+	"description": "Type what you want and get a playable layout in the editor. Offline prompt-based generator: difficulty, gamemodes, length, speed and color theme.",
+	"tags": ["editor", "offline", "utility"]
+}
