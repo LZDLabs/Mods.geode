@@ -446,7 +446,7 @@ struct Gen {
             for (double t = topAt(c); t > 0; t -= 30) block(mx, t - 15);
             // overhead dressing: hanging blocks well above every possible jump
             double lo, hi;
-            if (p.diff >= 3 && env.span(c * 30.0, c * 30.0 + 30, lo, hi) && chance(0.3 * p.density)) {
+            if (p.diff >= 3 && c * 30.0 > xa + 60 && c * 30.0 + 30 < xb - vel * 0.7 && env.span(c * 30.0, c * 30.0 + 30, lo, hi) && chance(0.3 * p.density)) {
                 double b = std::ceil((hi + 40) / 30) * 30;
                 if (b + 30 <= 270 && !env.hits(mx - 16, mx + 16, b - 40, b + 30)) {
                     block(mx, b + 15);
