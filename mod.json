@@ -1,0 +1,16 @@
+{
+	"geode": "6.0.0",
+	"gd": { "win": "2.2091", "android": "2.2091" },
+	"id": "lz.turbo",
+	"name": "LZ Turbo",
+	"version": "v1.0.0",
+	"developer": "LZ Modz",
+	"description": "Makes the phone give Geometry Dash its full power: high thread priority, fast CPU cores and Android performance hints. Does not change graphics, physics or inputs.",
+	"tags": ["performance", "offline", "enhancement"],
+	"settings": {
+		"boost-priority": { "type": "bool", "default": true, "name": "High priority", "description": "Runs the game thread at high priority." },
+		"big-cores": { "type": "bool", "default": true, "name": "Fast cores", "description": "Keeps the game thread on the fastest CPU cores (Android)." },
+		"perf-hint": { "type": "bool", "default": true, "name": "Performance hints", "description": "Tells Android how long each frame takes so it raises CPU speed before lag happens (Android 13+)." },
+		"show-status": { "type": "bool", "default": true, "name": "Show status", "description": "Shows what was enabled when you open the first level." }
+	}
+}
