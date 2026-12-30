@@ -350,7 +350,7 @@ class $modify(LZInfo, LevelInfoLayer) {
 
 // ==================================================================== StartPos inside the original
 class $modify(LZPlay, PlayLayer) {
-    struct Fields { bool injected = false, fromSP = false; };
+    struct Fields { bool injected = false, fromSP = false, ready = false; };
 
     void prepareCreateObjectsFromSetup(std::string& str) {
         int id = m_level ? m_level->m_levelID.value() : 0;
@@ -372,15 +372,19 @@ class $modify(LZPlay, PlayLayer) {
         auto f = m_fields.self();
         if (!f->injected) return;
         f->fromSP = m_startPosObject != nullptr;
-        if (m_isTestMode != f->fromSP) {
-            m_isTestMode = f->fromSP;
-            this->updateTestModeLabel();
-        }
+        m_isTestMode = f->fromSP;
     }
     void resetLevel() {
+        bool before = m_isTestMode;
         this->applyMode();
         PlayLayer::resetLevel();
         this->applyMode();
+        // The label is only refreshed once the level is running.
+        if (m_fields->injected && m_fields->ready && m_isTestMode != before) this->updateTestModeLabel();
+    }
+    void setupHasCompleted() {
+        PlayLayer::setupHasCompleted();
+        m_fields->ready = true;
     }
 };
 
