@@ -57,6 +57,16 @@ namespace lz {
         m->addChild(b);
         return b;
     }
+    // Button that never gets wider than `target`, whatever border the texture adds.
+    inline CCMenuItemSpriteExtra* fitButton(CCMenu* m, std::string const& s, char const* tex, float x, float y, float target, float scale, std::function<void()> cb) {
+        auto spr = ButtonSprite::create(s.c_str(), std::max(10, int(target / scale) - 14), true, BIG, tex, 30.f, .6f);
+        float w = spr->getContentSize().width;
+        spr->setScale(w * scale > target ? target / w : scale);
+        auto b = CCMenuItemExt::createSpriteExtra(spr, [cb = std::move(cb)](CCMenuItemSpriteExtra*) { cb(); });
+        b->setPosition({ x, y });
+        m->addChild(b);
+        return b;
+    }
     inline CCMenuItemSpriteExtra* iconButton(CCMenu* m, CCNode* icon, float x, float y, std::function<void()> cb) {
         icon->setAnchorPoint({ .5f, .5f });
         auto b = CCMenuItemExt::createSpriteExtra(icon, [cb = std::move(cb)](CCMenuItemSpriteExtra*) { cb(); });
@@ -68,10 +78,17 @@ namespace lz {
         auto b = NineSlice::create(tex);
         b->setContentSize({ w, h });
         b->setPosition({ x, y });
+        b->setScaleMultiplier(.4f);
+        b->setAnchorPoint({ .5f, .5f });
         b->setColor(col);
         b->setOpacity(op);
         to->addChild(b, 0);
         return b;
+    }
+    // Blue box, the same texture and colours as the game's search page.
+    inline constexpr ccColor3B BLUE = { 0, 56, 141 }, DEEP = { 0, 36, 91 };
+    inline void panel(CCNode* to, float x, float y, float w, float h, ccColor3B col = BLUE) {
+        box(to, x, y, w, h, "square02b_001.png", 255, col)->setScaleMultiplier(.6f);
     }
     inline CCMenu* menu(CCNode* to, int z = 10) {
         auto m = CCMenu::create();
@@ -91,11 +108,11 @@ namespace lz {
     inline CCNode* logo() {
         auto n = CCNode::create();
         auto t = CCLabelBMFont::create("Level Grinder", GOLD);
-        t->setScale(1.1f);
+        t->setScale(1.05f);
         n->addChild(t, 2);
         float half = t->getScaledContentSize().width / 2;
         struct S { float x, y, h; };
-        S const s[] = { { -half - 62, -13, 13 }, { -half - 42, -6, 19 }, { -half - 16, 3, 28 }, { half + 24, 1, 38 } };
+        S const s[] = { { -half - 56, -8, 12 }, { -half - 38, -4, 17 }, { -half - 17, 2, 24 }, { half + 20, 1, 32 } };
         for (int i = 0; i < 4; i++) {
             auto st = star(s[i].h);
             float k = st->getScale();
@@ -132,7 +149,10 @@ namespace lz {
         float tw = w - x - (k.done ? 88.f : 64.f);
         text(n, d.name, BIG, x, y + 7, .42f, tw, 0);
         auto a = text(n, placeText(d), CHAT, x, y - 9, .6f, tw * .62f, 0, BANDCOL[band(d.pos)]);
-        text(n, fmt::format("tier {:.1f}   por {}", d.tier, d.creator.empty() ? "-" : d.creator), CHAT, x + a->getScaledContentSize().width + 8, y - 9, .5f, tw - a->getScaledContentSize().width - 8, 0, { 255, 235, 200 });
+        std::string more = fmt::format("tier {:.1f}", d.tier);
+        if (auto t = lenText(d.id); !t.empty()) more += "   " + t;
+        if (auto t = k.done ? std::string() : recordText(d.id); !t.empty()) more += "   recorde " + t;
+        text(n, more, CHAT, x + a->getScaledContentSize().width + 8, y - 9, .5f, tw - a->getScaledContentSize().width - 8, 0, { 255, 235, 200 });
         if (k.done) {
             auto ok = sprite({ "GJ_completesIcon_001.png" });
             ok->setScale(.6f);
@@ -140,6 +160,24 @@ namespace lz {
             n->addChild(ok);
         }
         if (cb) button(menu(n), k.btn, k.tex, w - 32, y, 60, .62f, std::move(cb));
+    }
+
+    // Row of options. `on(i)` says which are lit.
+    inline void options(CCNode* body, CCMenu* m, std::string const& title, std::vector<std::string> const& names, float y, float x0, float x1, std::function<bool(int)> on, std::function<void(int)> tap) {
+        text(body, title, GOLD, 22, y, .52f, x0 - 28, 0);
+        float gap = 6, w = (x1 - x0 - gap * float(names.size() - 1)) / float(names.size());
+        for (int i = 0; i < int(names.size()); i++)
+            fitButton(m, names[size_t(i)], on(i) ? GREEN : GRAY, x0 + w / 2 + (w + gap) * float(i), y, w, .8f, [tap, i] { tap(i); });
+    }
+    // Length, kind and age of the levels: the same three rows everywhere.
+    inline void filterRows(CCNode* body, CCMenu* m, Filter& f, float y, float dy, float x1, std::function<void()> changed) {
+        auto p = &f;
+        options(body, m, "Duracao", { "Medium", "Long", "XL" }, y, 118, x1, [p](int i) { return (p->len >> i) & 1; }, [p, changed](int i) {
+            if (int v = p->len ^ (1 << i)) p->len = v; // at least one stays on
+            changed();
+        });
+        options(body, m, "Levels", { STYLE[0], STYLE[1], STYLE[2], STYLE[3] }, y - dy, 118, x1, [p](int i) { return p->style == i; }, [p, changed](int i) { p->style = i; changed(); });
+        options(body, m, "Epoca", { AGE[0], AGE[1], AGE[2] }, y - dy * 2, 118, x1, [p](int i) { return p->age == i; }, [p, changed](int i) { p->age = i; changed(); });
     }
 
     // Popup whose contents can be rebuilt.

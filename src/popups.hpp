@@ -263,6 +263,88 @@ namespace lz {
         }
     };
 
+    // ---------------------------------------------------------------- records of one level
+    class RecordPopup : public Pop {
+        Demon m_d;
+        TextInput* m_from = nullptr;
+        TextInput* m_to = nullptr;
+        std::function<void()> m_closed;
+        TextInput* field(float x, char const* hint) {
+            auto in = TextInput::create(60.f, hint, CHAT);
+            in->setCommonFilter(CommonFilter::Uint);
+            in->setMaxCharCount(3);
+            in->setPosition({ x, 30.f });
+            m_mainLayer->addChild(in, 6);
+            return in;
+        }
+    public:
+        bool init(Demon const& d) {
+            if (!this->start(370.f, 270.f, d.name)) return false;
+            loadRuns();
+            m_d = d;
+            m_from = this->field(82, "0");
+            m_to = this->field(186, "100");
+            this->fresh();
+            return true;
+        }
+        void onClosed(std::function<void()> f) { m_closed = std::move(f); }
+    protected:
+        void onExit() override { refresh(); if (m_closed) later(m_closed); Pop::onExit(); }
+
+        void build() override {
+            float cx = m_size.width / 2, w = 310, x0 = cx - w / 2;
+            int best = bestOf(m_d.id), parts = partsToCover(g_runs, m_d.id, best);
+            text(m_body, fmt::format("Do 0%: {}%", best), GOLD, x0, 222, .62f, 140, 0);
+            text(m_body, best >= 100 ? "Passou!" : parts ? fmt::format("Voce ja faz ele em {} partes", parts) : best ? "Ainda tem parte que voce nao fez" : "", CHAT, x0 + w, 222, .6f, 165, 1.f, best >= 100 || parts ? ccc3(140, 255, 120) : ccc3(255, 235, 200));
+            // The bar is the run from 0%; the yellow marks under it are the parts done from the middle.
+            bar(m_body, cx, 202, w, float(best));
+            std::vector<Run> mine;
+            for (auto& r : g_runs) if (r.id == m_d.id) mine.push_back(r);
+            for (auto& r : mine) if (r.from > 0) {
+                auto l = CCLayerColor::create({ 255, 205, 60, 255 }, std::max(2.f, w * float(r.to - r.from) / 100.f), 3);
+                l->setPosition({ x0 + w * float(r.from) / 100.f, 187 });
+                m_body->addChild(l, 3);
+            }
+            std::reverse(mine.begin(), mine.end()); // newest first
+            float rh = 24;
+            auto s = this->scroll(x0, 60, w, 118, rh * float(mine.size()));
+            float top = s->m_contentLayer->getContentSize().height;
+            for (size_t i = 0; i < mine.size(); i++) {
+                auto n = CCNode::create();
+                n->setContentSize({ w, rh });
+                n->setPosition({ 0.f, top - rh * float(i + 1) });
+                s->m_contentLayer->addChild(n);
+                n->addChild(CCLayerColor::create(i % 2 ? ccColor4B { 161, 88, 44, 255 } : ccColor4B { 194, 114, 62, 255 }, w, rh), -1);
+                auto r = mine[i];
+                text(n, r.from ? fmt::format("{}% ate {}%", r.from, r.to) : fmt::format("{}%", r.to), BIG, 10, rh / 2, .42f, 150, 0, r.from ? ccc3(255, 215, 90) : ccc3(160, 255, 130));
+                text(n, dateText(r.date), CHAT, w - 40, rh / 2, .55f, 90, 1.f);
+                auto t = sprite({ "GJ_deleteIcon_001.png", "GJ_resetBtn_001.png" });
+                t->setScale(.6f);
+                iconButton(menu(n), t, w - 18, rh / 2, [this, r] {
+                    std::erase_if(g_runs, [&](Run const& a) { return a.id == r.id && a.from == r.from && a.to == r.to; });
+                    saveRuns();
+                    this->rebuild();
+                });
+            }
+            s->scrollToTop();
+            if (mine.empty()) text(m_body, "Nenhum recorde anotado.\nEscreve embaixo ou so joga: eu anoto sozinho.", CHAT, cx, 120, .7f, 280);
+            text(m_body, "De", GOLD, 34, 30, .5f);
+            text(m_body, "% ate", GOLD, 134, 30, .5f);
+            text(m_body, "%", GOLD, 226, 30, .5f);
+            button(m_menu, "Anotar", GREEN, 296, 30, 110, .85f, [this] { this->add(); });
+        }
+        void add() {
+            auto a = std::string(m_from->getString()), b = std::string(m_to->getString());
+            if (b.empty()) return toast("Escreve ate quantos % voce foi", NotificationIcon::Info);
+            int from = toInt(a), to = toInt(b);
+            if (to > 100 || from >= to) return toast("Essa porcentagem nao da", NotificationIcon::Error);
+            if (!newRun(m_d.id, from, to)) return toast("Voce ja tem um recorde melhor que esse", NotificationIcon::Info);
+            m_from->setString(""); m_to->setString("");
+            toast("Recorde anotado!", NotificationIcon::Success);
+            this->rebuild();
+        }
+    };
+
     // ---------------------------------------------------------------- one level
     class LevelPopup : public Pop {
         Demon m_d;
@@ -287,7 +369,9 @@ namespace lz {
             m_body->addChild(f, 2);
             text(m_body, "por " + (m_d.creator.empty() ? "-" : m_d.creator), GOLD, 88, 196, .5f, 200, 0);
             text(m_body, placeText(m_d), BIG, 88, 178, .45f, 250, 0, BANDCOL[band(m_d.pos)]);
-            text(m_body, fmt::format("Tier {:.2f}{}", m_d.tier, m_d.enjoy >= 0 ? fmt::format("   Diversao {:.1f}/10", m_d.enjoy) : ""), CHAT, 88, 161, .65f, 260, 0);
+            auto len = lenText(m_d.id);
+            text(m_body, fmt::format("Tier {:.2f}{}{}", m_d.tier, len.empty() ? "" : "   " + len, m_d.enjoy >= 0 ? fmt::format("   Diversao {:.1f}/10", m_d.enjoy) : ""), CHAT, 88, 161, .65f, 260, 0);
+            if (auto r = done ? std::string() : recordText(m_d.id); !r.empty()) text(m_body, "Recorde: " + r, CHAT, 88, 147, .62f, 260, 0, { 255, 225, 120 });
             if (done) {
                 auto ok = sprite({ "GJ_completesIcon_001.png" });
                 ok->setPosition({ 338, 187 });
@@ -316,6 +400,10 @@ namespace lz {
             if (done) v.push_back({ rateOf(m_d.id) ? fmt::format("Nota: {}", RATE[rateOf(m_d.id) - 1]) : "Avaliar", GREEN, [this] { if (auto p = make<RatePopup>(m_d)) p->show(); } });
             if (!done) v.push_back({ "Ja passei", GRAY, [this] { setMarked(m_d.id, true); refresh(); this->rebuild(); } });
             else if (g_marked.count(m_d.id)) v.push_back({ "Desmarcar", GRAY, [this] { setMarked(m_d.id, false); refresh(); this->rebuild(); } });
+            if (!done) v.push_back({ "Recordes", CYAN, [this] {
+                Ref<LevelPopup> self = this;
+                if (auto p = make<RecordPopup>(m_d)) { p->onClosed([self] { self->rebuild(); }); p->show(); }
+            } });
             if (m_onExtra) v.push_back({ m_extra, PINK, [this] { auto f = m_onExtra; this->close(); later(f); } });
             for (size_t i = 0; i < v.size(); i++) button(m_menu, v[i].s, v[i].tex, cx + 112.f * (float(i) - float(v.size() - 1) / 2), 32, 135, .75f, v[i].f);
         }
@@ -387,7 +475,7 @@ namespace lz {
                 k.done = this->typing() && isDone(d.id);
                 k.btn = m_mode == ListMode::Pick ? "Esse" : m_mode == ListMode::Rate ? "Nota" : "Ver";
                 row(s->m_contentLayer, w, top - rh * float(i - a), rh, int(i), d, k, [this, d] {
-                    if (m_mode == ListMode::Pick) { auto f = m_pick; this->close(); if (f) f(d); }
+                    if (m_mode == ListMode::Pick) { auto f = m_pick; this->close(); if (f) later([f, d] { f(d); }); }
                     else if (m_mode == ListMode::Rate) { if (auto p = make<RatePopup>(d)) p->show(); this->close(); }
                     else if (auto p = make<LevelPopup>(d)) p->show();
                 });
@@ -405,10 +493,149 @@ namespace lz {
         }
     };
 
+    // ---------------------------------------------------------------- records of every level
+    class RecordsPopup : public Pop {
+        bool m_almost = false; // closest to 100% first
+        void show1(Demon const& d) {
+            Ref<RecordsPopup> self = this;
+            if (auto p = make<RecordPopup>(d)) { p->onClosed([self] { self->rebuild(); }); p->show(); }
+        }
+    public:
+        bool init() {
+            if (!this->start(430.f, 290.f, "Recordes")) return false;
+            loadRuns();
+            this->fresh();
+            return true;
+        }
+    protected:
+        void build() override {
+            std::vector<std::pair<Demon const*, int>> v; // newest first
+            std::set<int> seen;
+            for (size_t i = g_runs.size(); i-- > 0;) {
+                auto d = g_list.get(g_runs[i].id);
+                if (d && seen.insert(d->id).second) v.push_back({ d, bestOf(d->id) });
+            }
+            if (m_almost) std::stable_sort(v.begin(), v.end(), [](auto& a, auto& b) { return (a.second >= 100 ? -1 : a.second) > (b.second >= 100 ? -1 : b.second); });
+            button(m_menu, "Recentes", m_almost ? GRAY : GREEN, 75, 240, 125, .72f, [this] { m_almost = false; this->rebuild(); });
+            button(m_menu, "Quase la", m_almost ? GREEN : GRAY, 178, 240, 125, .72f, [this] { m_almost = true; this->rebuild(); });
+            button(m_menu, "Anotar recorde", CYAN, 327, 240, 200, .72f, [this] {
+                Ref<RecordsPopup> self = this;
+                if (auto p = make<ListPopup>(ListMode::Pick, [self](Demon const& d) { self->show1(d); })) p->show();
+            });
+            float w = 390, h = 196, rh = 40;
+            auto s = this->scroll(20, 22, w, h, rh * float(v.size()));
+            float top = s->m_contentLayer->getContentSize().height;
+            for (size_t i = 0; i < v.size(); i++) {
+                auto n = CCNode::create();
+                n->setContentSize({ w, rh });
+                n->setPosition({ 0.f, top - rh * float(i + 1) });
+                s->m_contentLayer->addChild(n);
+                n->addChild(CCLayerColor::create(i % 2 ? ccColor4B { 161, 88, 44, 255 } : ccColor4B { 194, 114, 62, 255 }, w, rh), -1);
+                Demon d = *v[i].first;
+                int best = v[i].second;
+                auto f = face(d.diff, .66f);
+                f->setPosition({ 22, rh / 2 });
+                n->addChild(f);
+                text(n, d.name, BIG, 44, rh / 2 + 8, .42f, 170, 0);
+                bar(n, 129, rh / 2 - 10, 170, float(best));
+                text(n, fmt::format("{}%", best), GOLD, 246, rh / 2, .6f, 58);
+                if (auto p = bestPart(g_runs, d.id); p.to) text(n, fmt::format("{}-{}%", p.from, p.to), CHAT, 302, rh / 2, .62f, 56, .5f, { 255, 225, 120 });
+                button(menu(n), "Ver", GREEN, w - 32, rh / 2, 60, .66f, [this, d] { this->show1(d); });
+            }
+            s->scrollToTop();
+            if (v.empty()) text(m_body, "Nenhum recorde ainda.\nEu anoto sozinho quando voce joga um demon,\nou toca em Anotar recorde.", CHAT, m_size.width / 2, 120, .75f, 360);
+        }
+    };
+
+    // ---------------------------------------------------------------- random level or route
+    class LuckPopup : public Pop {
+        Filter m_filter;
+        int m_force = 1;
+        bool m_busy = false;
+        CCLabelBMFont* m_label = nullptr;
+        static inline std::set<int> s_seen; // not twice in the same session
+        static constexpr char const* FORCE[] = { "Moleza", "Facil", "Meu nivel", "Desafio" };
+    public:
+        bool init() {
+            if (!this->start(430.f, 270.f, "Sortear")) return false;
+            m_filter = toFilter(ints(load("luck-filter")));
+            m_force = std::clamp(int(Mod::get()->getSavedValue<int64_t>("luck-force", 1)), 0, 3);
+            this->fresh();
+            return true;
+        }
+    protected:
+        void changed() {
+            save("luck-filter", fromFilter(m_filter));
+            Mod::get()->setSavedValue<int64_t>("luck-force", m_force);
+            this->rebuild();
+        }
+        void build() override {
+            float cx = m_size.width / 2;
+            box(m_body, cx, 148, 402, 148);
+            options(m_body, m_menu, "Nivel", { FORCE[0], FORCE[1], FORCE[2], FORCE[3] }, 202, 118, 404, [this](int i) { return m_force == i; }, [this](int i) { m_force = i; this->changed(); });
+            filterRows(m_body, m_menu, m_filter, 166, 36, 404, [this] { this->changed(); });
+            m_label = text(m_body, m_busy ? "Procurando..." : fmt::format("Seu nivel: tier {:.1f}", skill()), CHAT, cx, 62, .7f, 390);
+            if (m_busy) return;
+            button(m_menu, "Um level", PINK, cx - 88, 32, 170, .95f, [this] { this->level(); });
+            button(m_menu, "Uma rota", CYAN, cx + 88, 32, 170, .95f, [this] { this->route(); });
+        }
+        void busy(bool on) { m_busy = on; m_label = nullptr; this->rebuild(); }
+        std::function<void(std::string const&)> say() { return [this](std::string const& s) { if (m_label && m_busy) m_label->setString(s.c_str()); }; }
+
+        void level() {
+            if (m_busy) return;
+            std::mt19937 rng(seed());
+            static constexpr float UP[] = { -3.5f, -1.4f, .1f, 1.8f };
+            float t = std::max(.8f, skill() + UP[m_force] + std::uniform_real_distribution<float>(-.6f, .6f)(rng));
+            t = std::min(t, g_list.all.back().tier - .5f);
+            this->busy(true);
+            Builder::run(m_mainLayer, { Step { t, t - .7f, t + .7f } }, m_filter, s_seen, this->say(), [this](std::vector<int> ids, bool ok) {
+                this->busy(false);
+                auto d = ids.empty() ? nullptr : g_list.get(ids[0]);
+                if (!d) return toast("Nao achei level pra sortear", NotificationIcon::Error);
+                s_seen.insert(d->id);
+                if (!ok) toast("O servidor nao respondeu: a duracao pode nao bater", NotificationIcon::Warning);
+                Ref<LuckPopup> self = this;
+                if (auto p = make<LevelPopup>(*d, "Outro", [self] { if (self->getParent()) self->level(); })) p->show();
+            });
+        }
+        void route() {
+            if (m_busy) return;
+            int s = freeSlot();
+            if (s < 0) return toast("Os 3 slots de rota estao cheios", NotificationIcon::Error);
+            std::mt19937 rng(seed());
+            static constexpr float UP[] = { 1.f, 2.f, 3.5f, 6.f };
+            float from = skill(), top = g_list.all.back().tier;
+            float t = std::min(top - .3f, from + UP[m_force] + std::uniform_real_distribution<float>(-.5f, 1.f)(rng));
+            Route r;
+            r.pace = m_force == 3 ? 2 : m_force == 0 ? 0 : 1;
+            r.filter = m_filter;
+            // The goal is drawn first, then the way up to it.
+            auto c = candidates(g_list, { t, t - .5f, t + .5f }, r.filter, isDone, rng, 12);
+            if (c.empty()) return toast("Nao deu pra sortear uma rota", NotificationIcon::Error);
+            r.goal.id = c[rng() % std::min<size_t>(4, c.size())];
+            this->busy(true);
+            Builder::run(m_mainLayer, planRoute(g_list, from, r.goal, r.pace, 0), r.filter, {}, this->say(), [this, s, r](std::vector<int> ids, bool) mutable {
+                this->busy(false);
+                if (ids.empty() || g_routes[s]) return toast("Nao deu pra sortear uma rota", NotificationIcon::Error);
+                orderRoute(g_list, ids);
+                r.ids = std::move(ids);
+                r.name = goalText(r.goal);
+                toast(fmt::format("Rota sorteada: {} ({} levels)", r.name, r.ids.size()), NotificationIcon::Success);
+                g_routes[s] = std::move(r);
+                saveRoute(s);
+                refresh();
+                this->close();
+            });
+        }
+    };
+
     // ---------------------------------------------------------------- new route
     class CreatePopup : public Pop {
         int m_slot = 0, m_pace = 1, m_count = 0;
-        bool m_byLevel = false;
+        bool m_byLevel = false, m_second = false, m_busy = false; // second page: which levels
+        Filter m_filter;
+        CCLabelBMFont* m_label = nullptr;
         Goal m_goal;
         int m_level = 0;
         TextInput* m_name = nullptr;
@@ -417,6 +644,7 @@ namespace lz {
         bool init(int slot) {
             if (!this->start(420.f, 290.f, "Criar rota")) return false;
             m_slot = slot;
+            m_filter = toFilter(ints(load("filter")));
             // Starts pointing at the next difficulty.
             float s = skill();
             m_goal.diff = 4; m_goal.band = 1;
@@ -440,8 +668,14 @@ namespace lz {
     protected:
         Goal goal() const { return m_byLevel ? Goal { m_level, 0, 0 } : m_goal; }
 
+        static void place(TextInput* in, float x, bool on) { in->setVisible(on); in->setPositionX(on ? x : -5000.f); }
+
         void build() override {
             float cx = m_size.width / 2;
+            m_label = nullptr;
+            place(m_name, 252, !m_second);
+            place(m_num, 218, !m_second);
+            if (m_second) return this->levelsPage();
             text(m_body, "Nome", GOLD, 24, 240, .6f, 0, 0);
             text(m_body, "Chegar em", GOLD, 24, 207, .6f, 0, 0);
             button(m_menu, "Dificuldade", m_byLevel ? GRAY : GREEN, 196, 207, 135, .75f, [this] { m_byLevel = false; this->rebuild(); });
@@ -474,34 +708,62 @@ namespace lz {
             text(m_body, "Quantos levels", GOLD, 24, 89, .6f, 0, 0);
             text(m_body, m_count ? "voce escolheu o tamanho" : "vazio = o ritmo decide", CHAT, 258, 89, .58f, 140, 0, { 255, 235, 200 });
 
+            bool ready = goalTier(g_list, this->goal()) > 0;
+            text(m_body, this->summary(), CHAT, cx, 60, .68f, 380);
+            if (ready) button(m_menu, "Continuar", GREEN, cx, 28, 160, .95f, [this] { m_second = true; this->rebuild(); });
+        }
+        std::string summary() const {
             float from = skill(), to = goalTier(g_list, this->goal());
-            bool ready = to > 0;
             std::string s = "Falta escolher o level";
-            if (ready) {
+            if (to > 0) {
                 int n = routeSize(from, to, m_pace, m_count);
                 float up = (to - from) / float(n);
                 s = to <= from ? fmt::format("Voce ja joga nesse nivel. Rota de {} {}", n, n == 1 ? "level" : "levels")
                     : fmt::format("{} {}, do tier {:.1f} ao {:.1f}. Sobe {:.1f} por level{}", n, n == 1 ? "level" : "levels", from, to, up, up > 2.2f ? " (jumps!)" : "");
             }
-            text(m_body, s, CHAT, cx, 60, .68f, 380);
-            if (ready) button(m_menu, "Criar!", GREEN, cx, 28, 140, .95f, [this] { this->create(); });
+            return s;
+        }
+        void levelsPage() {
+            float cx = m_size.width / 2;
+            text(m_body, "Que tipo de level voce quer na rota?", BIG, cx, 236, .42f, 380);
+            box(m_body, cx, 164, 392, 116);
+            filterRows(m_body, m_menu, m_filter, 200, 36, 398, [this] { save("filter", fromFilter(m_filter)); this->rebuild(); });
+            static constexpr char const* ABOUT[] = { "Mistura equilibrada", "Os mais faceis de cada dificuldade", "Os que a galera mais gostou de jogar", "Os mais baixados" };
+            text(m_body, ABOUT[m_filter.style], CHAT, cx, 92, .65f, 380, .5f, { 255, 225, 120 });
+            m_label = text(m_body, m_busy ? "Procurando os levels..." : this->summary(), CHAT, cx, 66, .68f, 380);
+            if (m_busy) return;
+            button(m_menu, "Voltar", GRAY, cx - 84, 32, 140, .95f, [this] { m_second = false; this->rebuild(); });
+            button(m_menu, "Criar!", GREEN, cx + 84, 32, 140, .95f, [this] { this->create(); });
         }
 
         void pickLevel() {
             Ref<CreatePopup> self = this;
             later([self] {
                 if (!self->getParent()) return;
-                if (auto p = make<ListPopup>(ListMode::Pick, [raw = self.data()](Demon const& d) { raw->m_level = d.id; raw->rebuild(); })) p->show();
+                if (auto p = make<ListPopup>(ListMode::Pick, [self](Demon const& d) { self->m_level = d.id; self->rebuild(); })) p->show();
             });
         }
 
         void create() {
-            if (g_routes[m_slot]) return;
-            if (!newRoute(m_slot, m_name->getString(), this->goal(), m_pace, m_count)) return toast("Nao deu pra montar essa rota", NotificationIcon::Error);
-            step(fmt::format("route: slot {} with {} levels", m_slot, g_routes[m_slot]->ids.size()));
-            toast(fmt::format("Rota criada: {} levels", g_routes[m_slot]->ids.size()), NotificationIcon::Success);
-            refresh();
-            this->close();
+            if (g_routes[m_slot] || m_busy) return;
+            Route r;
+            r.goal = this->goal(); r.pace = m_pace; r.count = m_count; r.filter = m_filter;
+            r.name = trim(std::string(m_name->getString()));
+            if (r.name.empty()) r.name = goalText(r.goal);
+            m_busy = true; m_label = nullptr;
+            this->rebuild();
+            Builder::run(m_mainLayer, planRoute(g_list, skill(), r.goal, r.pace, r.count), r.filter, {}, [this](std::string const& t) { if (m_label && m_busy) m_label->setString(t.c_str()); }, [this, r](std::vector<int> ids, bool ok) mutable {
+                m_busy = false; m_label = nullptr;
+                if (ids.empty() || g_routes[m_slot]) { this->rebuild(); return toast("Nao deu pra montar essa rota", NotificationIcon::Error); }
+                orderRoute(g_list, ids);
+                r.ids = std::move(ids);
+                if (ok) toast(fmt::format("Rota criada: {} levels", r.ids.size()), NotificationIcon::Success);
+                else toast("Rota criada, mas o servidor nao respondeu: a duracao pode nao bater", NotificationIcon::Warning);
+                g_routes[m_slot] = std::move(r);
+                saveRoute(m_slot);
+                refresh();
+                this->close();
+            });
         }
     };
 }

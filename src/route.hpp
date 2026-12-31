@@ -160,16 +160,57 @@ namespace lz {
         return to <= from ? 1 : std::clamp(int(std::ceil((to - from) / stepOf(pace) - .001f)), 1, 45);
     }
 
-    // Best level near `tier` inside (lo, hi): close to it, well liked, with a bit of luck so routes differ.
-    inline Demon const* pick(DemonList const& l, float tier, float lo, float hi, int diff, std::function<bool(int)> const& skip, std::mt19937& rng) {
+    // ---------------------------------------------------------------- what kind of level the player wants
+    enum Style { Any = 0, Easy = 1, Fun = 2, Famous = 3 };
+    struct Filter {
+        int len = 7;   // bit 0 medium, 1 long, 2 XL
+        int style = 0; // Style
+        int age = 0;   // 0 any, 1 old (before 2.1), 2 new (2.2)
+    };
+    inline constexpr int ID_21 = 28000000, ID_22 = 97000000; // first ids of 2.1 and 2.2, roughly
+    inline bool ageFits(int id, int age) { return age == 0 || (age == 1 ? id < ID_21 : id >= ID_22); }
+
+    // What only the game server knows about a level.
+    struct Meta { int len = -1; bool two = false, gone = false; int downloads = 0; };
+    inline bool playable(Meta const& m) { return !m.gone && !m.two && m.len != 5; }
+    inline bool metaFits(Meta const& m, Filter const& f) { return playable(m) && m.len >= 2 && m.len <= 4 && ((f.len >> (m.len - 2)) & 1); }
+
+    struct Step { float t = 0, lo = 0, hi = 0; int diff = -1, band = -1, fixed = 0; };
+
+    // The best `n` levels for a step, best first: close to the tier, in the wanted style, with a bit of luck so routes differ.
+    inline std::vector<int> candidates(DemonList const& l, Step s, Filter const& f, std::function<bool(int)> const& skip, std::mt19937& rng, size_t n) {
         std::uniform_real_distribution<float> luck(0, .35f);
-        Demon const* best = nullptr;
-        float bs = 1e9f;
-        for (auto& d : l.all) {
-            if (d.tier <= lo || d.tier >= hi) continue;
-            if (d.official || (diff >= 0 && d.diff != diff) || skip(d.id)) continue;
-            float s = std::abs(d.tier - tier) * 1.6f + (d.enjoy < 0 ? .9f : (10.f - d.enjoy) * .16f) + luck(rng);
-            if (s < bs) { bs = s; best = &d; }
+        std::vector<std::pair<float, int>> v;
+        for (int grow = 0; grow < 4; grow++) {
+            v.clear();
+            for (auto& d : l.all) {
+                if (d.tier <= s.lo || d.tier >= s.hi || d.official) continue;
+                if ((s.diff >= 0 && d.diff != s.diff) || (s.band >= 0 && band(d.pos) != s.band) || skip(d.id)) continue;
+                float x = std::abs(d.tier - s.t) * 1.6f + (d.enjoy < 0 ? 5.5f : 10.f - d.enjoy) * (f.style == Fun ? .55f : .16f) + luck(rng);
+                if (f.style == Easy) x += d.pos * 2.4f;
+                if (!ageFits(d.id, f.age)) x += 4.f;
+                v.push_back({ x, d.id });
+            }
+            if (v.size() >= std::min<size_t>(n, 6)) break;
+            s.lo -= .25f; s.hi += .25f; // too few levels around here
+        }
+        std::sort(v.begin(), v.end());
+        std::vector<int> o;
+        for (auto& [x, id] : v) { if (o.size() >= n) break; o.push_back(id); }
+        return o;
+    }
+
+    // First candidate that fits. `known` returns nullptr for a level nobody asked the server about.
+    // strict: only confirmed levels of the wanted length. Otherwise anything not known to be bad.
+    inline int choose(std::vector<int> const& c, Filter const& f, std::function<Meta const*(int)> const& known, std::function<bool(int)> const& used, bool strict) {
+        int best = 0, dl = -1, seen = 0;
+        for (int id : c) {
+            if (used(id)) continue;
+            auto m = known(id);
+            if (strict ? !(m && metaFits(*m, f)) : (m && !playable(*m))) continue;
+            if (f.style != Famous) return id;
+            if (int x = m ? m->downloads : 0; x > dl) { dl = x; best = id; }
+            if (++seen >= 6) break;
         }
         return best;
     }
@@ -181,39 +222,39 @@ namespace lz {
         return l.tierAt(g.diff, (float(g.band) + .5f) / 3.f);
     }
 
-    inline std::vector<int> makeRoute(DemonList const& l, float from, Goal const& g, int pace, int count, std::function<bool(int)> const& done, unsigned seed) {
-        std::mt19937 rng(seed);
-        std::set<int> used;
-        auto skip = [&](int id) { return id == g.id || used.count(id) || done(id); };
-        std::vector<int> r;
+    inline std::vector<Step> planRoute(DemonList const& l, float from, Goal const& g, int pace, int count) {
+        std::vector<Step> r;
         float to = goalTier(l, g);
         if (to <= 0) return r;
         int n = routeSize(from, to, pace, count);
         // Asked for more levels than there is room for: warm up a little below the player's skill.
         if (count > 1 && to - from < .02f * float(n)) from = std::max(.5f, to - std::max(1.f, .05f * float(n)));
-        float last = from - .001f, gap = to > from ? (to - from) / float(n) : 0;
+        float gap = to > from ? (to - from) / float(n) : 0, half = std::max(gap * .5f, .1f);
         for (int i = 1; i < n; i++) {
             float t = from + gap * float(i);
-            auto d = pick(l, t, last, std::min(to, t + std::max(gap * .5f, .02f)), -1, skip, rng);
-            if (!d) continue;
-            used.insert(d->id); r.push_back(d->id); last = d->tier;
+            r.push_back({ t, std::max(from - .3f, t - half), std::min(to, t + half) });
         }
-        if (g.id > 0) r.push_back(g.id);
-        else if (auto d = pick(l, to, l.tierAt(g.diff, float(g.band) / 3.f) - .01f, 99, g.diff, skip, rng)) r.push_back(d->id);
+        if (g.id > 0) r.push_back({ to, to, to, -1, -1, g.id });
+        else r.push_back({ to, 0, 99, g.diff, g.band });
         return r;
     }
 
-    // Another level for one step of the route, still between its neighbours.
-    inline int swapStep(DemonList const& l, std::vector<int> const& route, size_t i, std::set<int> const& refused, std::function<bool(int)> const& done, unsigned seed) {
+    // Easiest first; the goal stays at the end.
+    inline void orderRoute(DemonList const& l, std::vector<int>& r) {
+        if (r.size() > 2) std::stable_sort(r.begin(), r.end() - 1, [&](int a, int b) { auto x = l.get(a), y = l.get(b); return x && y && x->tier < y->tier; });
+    }
+
+    // Step for another level in the place of route[i], still between its neighbours.
+    inline Step swapPlan(DemonList const& l, std::vector<int> const& route, size_t i, Goal const& g) {
+        Step s;
         auto cur = i < route.size() ? l.get(route[i]) : nullptr;
-        if (!cur) return 0;
-        std::mt19937 rng(seed);
+        if (!cur) return s;
         auto a = i > 0 ? l.get(route[i - 1]) : nullptr;
         auto b = i + 1 < route.size() ? l.get(route[i + 1]) : nullptr;
-        bool goal = i + 1 == route.size();
-        auto skip = [&](int id) { return refused.count(id) || std::find(route.begin(), route.end(), id) != route.end() || done(id); };
-        float lo = a ? std::min(a->tier, cur->tier) - .3f : cur->tier - .8f, hi = b ? std::max(b->tier, cur->tier) + .3f : cur->tier + .8f;
-        auto d = pick(l, cur->tier, lo, hi, goal ? cur->diff : -1, skip, rng);
-        return d ? d->id : 0;
+        s.t = cur->tier;
+        s.lo = a ? std::min(a->tier, cur->tier) - .1f : cur->tier - .6f;
+        s.hi = b ? std::max(b->tier, cur->tier) + .1f : cur->tier + .6f;
+        if (i + 1 == route.size() && g.id <= 0) { s.diff = g.diff; s.band = g.band; s.lo = 0; s.hi = 99; }
+        return s;
     }
 }

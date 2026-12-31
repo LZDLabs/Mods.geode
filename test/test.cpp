@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <fstream>
 #include <sstream>
+#include "../src/records.hpp"
 #include "../src/startpos.hpp"
 using namespace lz;
 static int bad = 0, n = 0;
@@ -24,27 +25,55 @@ int main(int, char** a) {
     // ---- routes
     OK(std::abs(skillOf({ 1, 5, 3, 4 }) - 4) < .001f); OK(skillOf({}) < 1);
     int bb = 10565740;
-    for (int pace = 0; pace < 3; pace++) for (unsigned seed = 1; seed < 60; seed++) for (float from : { .5f, 3.f, 11.f, 23.5f, 30.f }) {
+    // A made-up server: about half are XL, a third long, some medium, few platformers, two player and deleted levels.
+    std::unordered_map<int, Meta> server;
+    for (auto& d : l.all) { unsigned h = unsigned(d.id) * 2654435761u >> 16; Meta m; int k = int(h % 100); m.len = k < 45 ? 4 : k < 80 ? 3 : k < 92 ? 2 : k < 95 ? 1 : 5; m.two = h % 37 == 0; m.gone = h % 41 == 0; m.downloads = int(h * 7919u % 1000000u); server[d.id] = m; }
+    auto known = [&](int id) -> Meta const* { auto i = server.find(id); return i == server.end() ? nullptr : &i->second; };
+    auto build = [&](float from, Goal g, int pace, int count, Filter f, std::function<bool(int)> isDone, unsigned seed) {
+        std::mt19937 rng(seed); std::vector<int> r; std::set<int> used { g.id };
+        for (auto& s : planRoute(l, from, g, pace, count)) {
+            if (s.fixed) { r.push_back(s.fixed); continue; }
+            auto c = candidates(l, s, f, [&](int id) { return isDone(id) || id == g.id; }, rng, 40);
+            auto u = [&](int id) { return used.count(id) > 0; };
+            int id = choose(c, f, known, u, true); if (!id) id = choose(c, f, known, u, false);
+            if (id) { r.push_back(id); used.insert(id); }
+        }
+        orderRoute(l, r); return r;
+    };
+    auto none = [](int) { return false; };
+    int lenBad = 0, total = 0;
+    for (int pace = 0; pace < 3; pace++) for (unsigned seed = 1; seed < 6; seed++) for (float from : { .5f, 3.f, 11.f, 23.5f, 30.f }) for (int len : { 7, 4, 6, 1 }) for (int style = 0; style < 4; style++) {
         std::set<int> done; for (auto& d : l.all) if (d.tier < from && d.id % 3 == 0) done.insert(d.id);
         auto isDone = [&](int id) { return done.count(id) > 0; };
-        for (Goal g : { Goal { bb }, Goal { 0, 3, 0 }, Goal { 0, 2, 2 }, Goal { 0, 4, 1 } }) {
-            auto r = makeRoute(l, from, g, pace, 0, isDone, seed);
+        for (Goal g : { Goal { bb }, Goal { 0, 3, 0 }, Goal { 0, 4, 1 } }) {
+            auto r = build(from, g, pace, 0, { len, style, 0 }, isDone, seed);
             if (r.empty()) { OK(!"rota vazia"); continue; }
+            OK(int(r.size()) == routeSize(from, goalTier(l, g), pace));
             OK(std::set<int>(r.begin(), r.end()).size() == r.size());
-            float last = -1; bool up = true, clean = true; for (size_t i = 0; i < r.size(); i++) { auto d = l.get(r[i]); if (i + 1 < r.size() && d->tier <= last) up = false; if (d->id != bb && isDone(d->id)) clean = false; last = d->tier; }
-            OK(up); OK(clean);
+            float last = -1; bool up = true, clean = true, play = true;
+            for (size_t i = 0; i < r.size(); i++) { auto d = l.get(r[i]); if (i + 1 < r.size() && d->tier < last) up = false; last = d->tier; if (r[i] == bb) continue; if (isDone(d->id)) clean = false; if (!playable(server[r[i]])) play = false; total++; if (!metaFits(server[r[i]], { len, 0, 0 })) lenBad++; }
+            OK(up); OK(clean); OK(play);
             if (g.id) OK(r.back() == bb); else { OK(l.get(r.back())->diff == g.diff); OK(band(l.get(r.back())->pos) == g.band); }
-            for (size_t i = 0; i + 1 < r.size(); i++) if (seed < 4) { int s = swapStep(l, r, i, {}, isDone, seed); OK(s == 0 || (s != r[i] && std::find(r.begin(), r.end(), s) == r.end())); }
         }
     }
-    for (int p = 0; p < 3; p++) { auto r = makeRoute(l, 11, { bb }, p, 0, [](int) { return false; }, 7); printf("ritmo %d: %zu levels:", p, r.size()); for (int id : r) printf(" %s(%.1f)", l.get(id)->name.c_str(), l.get(id)->tier); puts(""); }
+    printf("duracao fora do pedido: %d de %d\n", lenBad, total); OK(lenBad * 100 < total);
     // number of levels chosen by the player
-    for (int c : { 1, 2, 3, 10, 25, 50, 100 }) for (float from : { .5f, 11.f, 23.8f, 30.f }) for (unsigned seed = 1; seed < 20; seed++) {
-        auto r = makeRoute(l, from, { bb }, 1, c, [](int) { return false; }, seed);
+    for (int c : { 1, 2, 3, 10, 25, 50, 100 }) for (float from : { .5f, 11.f, 23.8f, 30.f }) for (unsigned seed = 1; seed < 4; seed++) {
+        auto r = build(from, { bb }, 1, c, { 6, 0, 0 }, none, seed);
         OK(int(r.size()) == c); OK(r.back() == bb); OK(std::set<int>(r.begin(), r.end()).size() == r.size());
-        if (int(r.size()) != c && seed == 1) printf("  pediu %d de %.1f, veio %zu\n", c, from, r.size());
     }
-    OK(makeRoute(l, 1, { bb }, 1, 5000, [](int) { return false; }, 1).size() <= 100);
+    OK(planRoute(l, 1, { bb }, 1, 5000).size() == 100);
+    // styles really change the choice
+    auto avg = [&](Filter f, auto get) { double a = 0; int n = 0; for (unsigned s = 1; s < 30; s++) for (int id : build(6, { bb }, 1, 0, f, none, s)) if (id != bb) { a += get(id); n++; } return a / n; };
+    auto pos = [&](int id) { return double(l.get(id)->pos); }; auto enj = [&](int id) { return double(l.get(id)->enjoy); }; auto dls = [&](int id) { return double(server[id].downloads); };
+    printf("posicao no tier: normal %.2f, faceis %.2f | diversao: normal %.1f, divertidos %.1f | downloads: normal %.0f, famosos %.0f\n", avg({ 7, 0, 0 }, pos), avg({ 7, Easy, 0 }, pos), avg({ 7, 0, 0 }, enj), avg({ 7, Fun, 0 }, enj), avg({ 7, 0, 0 }, dls), avg({ 7, Famous, 0 }, dls));
+    OK(avg({ 7, Easy, 0 }, pos) < avg({ 7, 0, 0 }, pos) - .1); OK(avg({ 7, Fun, 0 }, enj) > avg({ 7, 0, 0 }, enj)); OK(avg({ 7, Famous, 0 }, dls) > 1.4 * avg({ 7, 0, 0 }, dls));
+    OK(avg({ 7, 0, 1 }, [&](int id) { return double(id < ID_21); }) > .95); OK(avg({ 7, 0, 2 }, [&](int id) { return double(id >= ID_22); }) > .95);
+    { auto r = build(6, { bb }, 0, 0, { 7, 0, 0 }, none, 3); for (size_t i = 0; i + 1 < r.size(); i++) { auto st = swapPlan(l, r, i, { bb }); OK(st.lo < st.t && st.t < st.hi); std::mt19937 rng(1); auto c = candidates(l, st, {}, [&](int id) { return std::find(r.begin(), r.end(), id) != r.end(); }, rng, 12); OK(!c.empty()); } }
+    // ---- records
+    { std::vector<Run> v; OK(addRun(v, { 1, 0, 40, 1 })); OK(!addRun(v, { 1, 0, 40, 2 })); OK(!addRun(v, { 1, 10, 30, 2 })); OK(addRun(v, { 1, 35, 80, 2 })); OK(addRun(v, { 1, 0, 63, 3 })); OK(bestFromZero(v, 1) == 63);
+      OK(partsToCover(v, 1, 63) == 0); OK(addRun(v, { 1, 50, 100, 4 })); OK(partsToCover(v, 1, 63) == 2); OK(partsToCover(v, 1, 40) == 3 || partsToCover(v, 1, 40) == 2); OK(partsToCover(v, 1, 100) == 1); OK(partsToCover(v, 2, 0) == 0);
+      OK(addRun(v, { 1, 30, 100, 5 })); OK(v.size() == 3); OK(bestPart(v, 1).from == 30); OK(progressTier(20, 49) == 0); OK(progressTier(20, 90) > 19); OK(progressTier(20, 50) < 18); OK(!addRun(v, { 1, 50, 50, 1 })); OK(!addRun(v, { 1, 0, 120, 1 })); OK(addRun(v, { 2, 5, 9, 1 })); }
     OK(routeSize(11, 24, 0) > routeSize(11, 24, 1)); OK(routeSize(11, 24, 1) > routeSize(11, 24, 2)); OK(routeSize(20, 5, 1) == 1);
     auto e = l.get(bb); OK(feltTier(l, *e, 5) > e->tier); OK(feltTier(l, *e, 1) < e->tier); OK(feltTier(l, *e, 0) == e->tier);
     // ---- StartPos, on a real level

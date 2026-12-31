@@ -83,7 +83,36 @@ class $modify(LGInfo, LevelInfoLayer) {
 // ==================================================================== StartPos inside the original
 // All of this stays asleep when LZ Utils is installed: it already does the same job.
 class $modify(LGPlay, PlayLayer) {
-    struct Fields { bool injected = false, fromSP = false, ready = false; };
+    struct Fields { bool injected = false, fromSP = false, ready = false; int from = 0; };
+
+    // Percent where this run starts. From a StartPos it is the place of the StartPos.
+    int startPercent() {
+        if (!m_startPosObject) return 0;
+        float p = this->getCurrentPercent();
+        if (p < .5f && m_levelLength > 0) p = m_startPosObject->getPositionX() / m_levelLength * 100.f;
+        return std::clamp(int(p), 0, 100);
+    }
+    // Keeps the run as a record, only for online demons and never in practice or platformer.
+    void keepRun(int to) {
+        if (!m_level || m_isPracticeMode || m_isPlatformer || m_level->m_levelID.value() <= 0 || !m_level->m_demon.value()) return;
+        int id = m_level->m_levelID.value();
+        if (m_level->m_levelType == GJLevelType::Main) id = id == 14 ? 1 : id == 18 ? 2 : id == 20 ? 3 : 0; // Clubstep, ToE 2, Deadlocked in the list
+        if (!id) return;
+        if (!Mod::get()->getSettingValue<bool>("auto-records")) return;
+        int from = m_fields->from;
+        if (m_isTestMode && !from) return;
+        if (to - from >= 5) lz::newRun(id, from, to);
+    }
+    void destroyPlayer(PlayerObject* player, GameObject* object) {
+        bool before = m_player1 && m_player1->m_isDead;
+        PlayLayer::destroyPlayer(player, object);
+        // Still alive: it was only the invisible spike of the start, or a noclip mod.
+        if (!before && m_player1 && m_player1->m_isDead) this->keepRun(int(this->getCurrentPercent()));
+    }
+    void levelComplete() {
+        this->keepRun(100);
+        PlayLayer::levelComplete();
+    }
 
     void prepareCreateObjectsFromSetup(std::string& str) {
         int id = m_level ? m_level->m_levelID.value() : 0;
@@ -114,6 +143,7 @@ class $modify(LGPlay, PlayLayer) {
         PlayLayer::resetLevel();
         this->applyMode();
         if (m_fields->injected && m_fields->ready && m_isTestMode != before) this->updateTestModeLabel();
+        m_fields->from = this->startPercent();
     }
     void setupHasCompleted() {
         PlayLayer::setupHasCompleted();

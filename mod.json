@@ -6,7 +6,7 @@
 	},
 	"id": "lz.levelgrinder",
 	"name": "Level Grinder",
-	"version": "v0.1.0",
+	"version": "v0.2.0",
 	"developer": "LZ",
 	"description": "Reads the demons you beat, tells how hard each one is for its tier, and builds a route to your next goal.",
 	"tags": [
@@ -20,6 +20,12 @@
 			"default": true,
 			"name": "Botao na pagina do level",
 			"description": "Mostra o botao do Level Grinder na pagina dos levels."
+		},
+		"auto-records": {
+			"type": "bool",
+			"default": true,
+			"name": "Anotar recordes sozinho",
+			"description": "Quando voce joga um demon, guarda o seu melhor % e os trechos feitos de StartPos."
 		},
 		"startpos": {
 			"type": "bool",
