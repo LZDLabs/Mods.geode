@@ -1,0 +1,31 @@
+{
+	"geode": "6.0.0",
+	"gd": {
+		"android": "2.2091",
+		"win": "2.2091"
+	},
+	"id": "lz.levelgrinder",
+	"name": "Level Grinder",
+	"version": "v0.1.0",
+	"developer": "LZ",
+	"description": "Reads the demons you beat, tells how hard each one is for its tier, and builds a route to your next goal.",
+	"tags": [
+		"gameplay",
+		"online",
+		"interface"
+	],
+	"settings": {
+		"level-button": {
+			"type": "bool",
+			"default": true,
+			"name": "Botao na pagina do level",
+			"description": "Mostra o botao do Level Grinder na pagina dos levels."
+		},
+		"startpos": {
+			"type": "bool",
+			"default": true,
+			"name": "StartPos no original",
+			"description": "Usa no level original os StartPos que voce guardou. Do 0% conta normal; do meio e modo teste."
+		}
+	}
+}
