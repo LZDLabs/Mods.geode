@@ -15,7 +15,10 @@ using namespace geode::prelude;
 
 namespace lz {
     // ---------------------------------------------------------------- saved data
-    bool exactOn() { return Mod::get()->getSavedValue<bool>("exact-name", false); }
+    bool enabled(char const* key) { return Mod::get()->getSettingValue<bool>(key); }
+    // Written to the Geode log right away: if the game closes, the last line says where.
+    void step(char const* what) { log::info("{}", what); }
+    bool exactOn() { return enabled("exact-search") && Mod::get()->getSavedValue<bool>("exact-name", false); }
     std::string spKey(int id) { return fmt::format("sp-{}", id); }
     std::string savedSP(int id) { return Mod::get()->getSavedValue<std::string>(spKey(id), ""); }
     bool spOn(int id) { return Mod::get()->getSavedValue<bool>(fmt::format("sp-on-{}", id), true); }
@@ -105,6 +108,7 @@ class $modify(LZBrowser, LevelBrowserLayer) {
             f->ids.clear();
             this->status(f->job->finder ? "Procurando StartPos..." : "Procurando nome exato...");
         }
+        if (f->job) lz::step("list: scan");
         LevelBrowserLayer::loadPage(obj);
         if (f->job) this->hideArrows();
     }
@@ -145,7 +149,7 @@ class $modify(LZBrowser, LevelBrowserLayer) {
     void feed(CCArray* levels) {
         auto f = m_fields.self();
         int got = levels ? int(levels->count()) : 0;
-        for (auto l : CCArrayExt<GJGameLevel*>(levels)) {
+        if (levels) for (auto l : CCArrayExt<GJGameLevel*>(levels)) {
             if (!l || !typeinfo_cast<GJGameLevel*>(l) || !this->accept(l)) continue;
             if (!f->ids.insert(l->m_levelID.value()).second) continue;
             f->found->addObject(l);
@@ -275,7 +279,8 @@ class $modify(LZBrowser, LevelBrowserLayer) {
 class $modify(LZSearch, LevelSearchLayer) {
     bool init(int type) {
         if (!LevelSearchLayer::init(type)) return false;
-        if (type != 0) return true;
+        if (type != 0 || !lz::enabled("exact-search")) return true;
+        lz::step("search: start");
         auto win = CCDirector::sharedDirector()->getWinSize();
         auto menu = CCMenu::create();
         menu->setID("exact-menu"_spr);
@@ -290,9 +295,10 @@ class $modify(LZSearch, LevelSearchLayer) {
         auto l = CCLabelBMFont::create("Nome exato", "bigFont.fnt");
         l->setScale(.32f);
         l->setAnchorPoint({ 0.f, .5f });
-        l->setPosition({ 13.f, 0.f });
-        menu->addChild(l);
+        l->setPosition(menu->getPosition() + CCPoint { 13.f, 0.f });
+        this->addChild(l, 20);
         this->addChild(menu, 20);
+        lz::step("search: done");
         return true;
     }
 };
@@ -301,6 +307,8 @@ class $modify(LZSearch, LevelSearchLayer) {
 class $modify(LZInfo, LevelInfoLayer) {
     bool init(GJGameLevel* level, bool challenge) {
         if (!LevelInfoLayer::init(level, challenge)) return false;
+        if (!level || !lz::enabled("startpos")) return true;
+        lz::step("level page: start");
         int id = level->m_levelID.value();
         if (lz::g_goTo && lz::g_goFrom == id) {
             lz::g_goFrom = 0;
@@ -322,6 +330,7 @@ class $modify(LZInfo, LevelInfoLayer) {
             btn->setPosition({ 0.f, 0.f });
             this->addChild(m, 10);
         }
+        lz::step("level page: done");
         return true;
     }
 
@@ -354,7 +363,7 @@ class $modify(LZPlay, PlayLayer) {
 
     void prepareCreateObjectsFromSetup(std::string& str) {
         int id = m_level ? m_level->m_levelID.value() : 0;
-        auto sp = id > 0 && m_level->m_levelType == GJLevelType::Saved && lz::spOn(id) ? lz::savedSP(id) : std::string();
+        auto sp = id > 0 && m_level->m_levelType == GJLevelType::Saved && lz::enabled("startpos") && lz::spOn(id) ? lz::savedSP(id) : std::string();
         if (sp.empty()) return PlayLayer::prepareCreateObjectsFromSetup(str);
         // Only the copy in memory changes. The saved level is never touched.
         std::string s = str;
@@ -410,10 +419,11 @@ class $modify(LZPause, PauseLayer) {
     void customSetup() {
         PauseLayer::customSetup();
         auto pl = PlayLayer::get();
-        if (!pl || !pl->m_level || !pl->m_startPosObjects) return;
+        if (!lz::enabled("startpos") || !pl || !pl->m_level || !pl->m_startPosObjects) return;
         auto f = m_fields.self();
         for (auto o : CCArrayExt<StartPosObject*>(pl->m_startPosObjects)) if (o) f->sps.push_back(o);
         if (f->sps.empty()) return;
+        lz::step("pause: start");
         std::stable_sort(f->sps.begin(), f->sps.end(), [](auto& a, auto& b) { return a->getPositionX() < b->getPositionX(); });
         for (size_t i = 0; i < f->sps.size(); i++) if (f->sps[i].data() == pl->m_startPosObject) f->sel = int(i) + 1;
 

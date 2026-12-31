@@ -1,10 +1,30 @@
 {
 	"geode": "6.0.0",
-	"gd": { "android": "2.2091", "win": "2.2091" },
+	"gd": {
+		"android": "2.2091",
+		"win": "2.2091"
+	},
 	"id": "lz.utils",
 	"name": "LZ Utils",
-	"version": "v0.1.0",
+	"version": "v0.1.1",
 	"developer": "LZ",
 	"description": "Exact name search, StartPos finder, and StartPos from a copy on the original level.",
-	"tags": ["utility", "online"]
+	"tags": [
+		"utility",
+		"online"
+	],
+	"settings": {
+		"exact-search": {
+			"type": "bool",
+			"default": true,
+			"name": "Nome exato",
+			"description": "Caixa \"Nome exato\" na tela de pesquisa."
+		},
+		"startpos": {
+			"type": "bool",
+			"default": true,
+			"name": "StartPos",
+			"description": "Botao SP na pagina do level e StartPos no menu de pausa."
+		}
+	}
 }
